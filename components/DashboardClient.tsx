@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GuardrailBanner } from "@/components/GuardrailBanner";
 import { KpiGrid } from "@/components/KpiGrid";
@@ -190,11 +191,16 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
       />
 
       <main id="main-content" className="main-area">
-        <header style={{ marginBottom: "0.75rem" }}>
-          <h1 style={{ margin: 0, fontSize: "1.6rem" }}>{s.appTitle}</h1>
-          <p className="muted-text" style={{ margin: "0.2rem 0 0" }}>
-            {s.appSubtitle}
-          </p>
+        <header style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: "1.6rem" }}>{s.appTitle}</h1>
+            <p className="muted-text" style={{ margin: "0.2rem 0 0" }}>
+              {s.appSubtitle}
+            </p>
+          </div>
+          <Link href="/scorecard" className="btn" style={{ textDecoration: "none" }}>
+            📊 {lang === "hi" ? "स्कोरकार्ड और प्रमाण" : "Evaluation Scorecard"}
+          </Link>
         </header>
 
         <GuardrailBanner lang={lang} role={role} roleScope={roleScope} />
@@ -254,7 +260,9 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
                   <div>
                     <strong>4. Reduce Repeats</strong>
                     <div className="muted-text">
-                      66.2% &rarr; 28.3% simulated repeat drop (-57.3%) tracked via DiD
+                      {initialSnapshot.evaluation
+                        ? `${(initialSnapshot.evaluation.before_repeat_rate * 100).toFixed(1)}% → ${(initialSnapshot.evaluation.after_repeat_rate * 100).toFixed(1)}% simulated repeat drop (${initialSnapshot.evaluation.mean_time_to_detect_days ?? 0}d mean TTD)`
+                        : "Before/after repeat tracking via matched control wards (DiD)"}
                     </div>
                   </div>
                 </div>
@@ -296,6 +304,7 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
               interventions={scopedInterventions}
               impacts={initialSnapshot.impacts}
               clusters={scopedClusters}
+              evaluation={initialSnapshot.evaluation}
               lang={lang}
             />
           )}
@@ -303,7 +312,13 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
             <QualityView windows={scopedQualityWindows} threads={scopedThreads} />
           )}
           {tab === "governance" && (
-            <GovernanceView stats={initialSnapshot.governance} auditLogs={mergedAuditLogs} />
+            <GovernanceView
+              stats={initialSnapshot.governance}
+              auditLogs={mergedAuditLogs}
+              overview={initialSnapshot.overview}
+              evaluation={initialSnapshot.evaluation}
+              lang={lang}
+            />
           )}
         </div>
 
@@ -326,12 +341,14 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
           </span>
           <span className="muted-text">
             Model {initialSnapshot.overview.model_version} &middot; Shadow Mode Enforced &middot;{" "}
+            <Link href="/scorecard">Scorecard</Link> &middot;{" "}
+            <a href="/api/health">/api/health</a> &middot;{" "}
             <a
               href="https://github.com/ay627045-jpg/nagrilens.mp"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Source &amp; Reproducible Metrics
+              GitHub
             </a>
           </span>
         </footer>

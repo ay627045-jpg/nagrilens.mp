@@ -6,6 +6,7 @@ import argparse
 import json
 import random
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List
 
@@ -13,12 +14,13 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from sklearn.metrics import f1_score
 from sqlalchemy import select
 
 from scripts.run_pipeline import run_full_pipeline
 from src.config import DATA_DIR, get_settings
 from src.data.taxonomy import PLANTED_PATTERNS
-from src.db.models import Intervention, RootCauseCluster
+from src.db.models import Grievance, Intervention, RootCauseCluster
 from src.db.session import build_engine, create_session_factory
 from src.governance.audit import record_audit_event
 from src.privacy.redactor import compute_inputs_hash
@@ -43,6 +45,50 @@ def evaluate_and_write_report(
     with SessionLocal() as session:
         clusters = session.scalars(select(RootCauseCluster)).all()
         interventions = session.scalars(select(Intervention)).all()
+        grievance_rows = session.execute(
+            select(
+                Grievance.language,
+                Grievance.sub_category,
+                Grievance.predicted_sub_category,
+                Grievance.cluster_id,
+                Grievance.category,
+                Grievance.planted_pattern_id,
+            )
+        ).all()
+
+        # Per-language sub-category Macro F1 across stored predictions
+        by_lang_true: Dict[str, List[str]] = defaultdict(list)
+        by_lang_pred: Dict[str, List[str]] = defaultdict(list)
+        cluster_cat_counts: Dict[str, Counter[str]] = defaultdict(Counter)
+        cluster_planted_counts: Dict[str, Counter[str]] = defaultdict(Counter)
+        for lang_code, true_sub, pred_sub, cid, cat, pat_id in grievance_rows:
+            if lang_code and pred_sub:
+                by_lang_true[lang_code].append(true_sub)
+                by_lang_pred[lang_code].append(pred_sub)
+            if cid:
+                cluster_cat_counts[cid][cat] += 1
+                if pat_id:
+                    cluster_planted_counts[cid][pat_id] += 1
+
+        per_language_f1: Dict[str, float] = {}
+        for lang_code in ("en", "hi", "hinglish"):
+            if by_lang_true[lang_code]:
+                per_language_f1[lang_code] = round(
+                    float(
+                        f1_score(
+                            by_lang_true[lang_code],
+                            by_lang_pred[lang_code],
+                            average="macro",
+                            zero_division=0,
+                        )
+                    ),
+                    4,
+                )
+
+        # Cluster category purity across all clusters + planted-pattern purity across planted clusters
+        total_clustered = sum(sum(cnts.values()) for cnts in cluster_cat_counts.values())
+        dominant_cat_hits = sum(max(cnts.values()) for cnts in cluster_cat_counts.values() if cnts)
+        cluster_purity = round(dominant_cat_hits / max(1, total_clustered), 4)
 
         # Check planted pattern detection & root-cause taxonomy accuracy
         planted_expected = {p.pattern_id: p.root_cause_type for p in PLANTED_PATTERNS}
@@ -54,6 +100,16 @@ def evaluate_and_write_report(
             if c.root_cause_type == planted_expected[str(c.planted_pattern_id)]
         )
         rc_accuracy = correct_rc / max(1, len(planted_clusters))
+        planted_purity_vals = [
+            cluster_planted_counts[c.id].get(str(c.planted_pattern_id), 0)
+            / max(1, sum(cluster_cat_counts[c.id].values()))
+            for c in planted_clusters
+            if cluster_cat_counts.get(c.id)
+        ]
+        planted_cluster_purity = round(
+            sum(planted_purity_vals) / max(1, len(planted_purity_vals)),
+            4,
+        )
 
         # Simulated officer evaluation across all recommended interventions
         accepted_or_edited = 0
@@ -145,6 +201,8 @@ def evaluate_and_write_report(
         f"| Embedding Backend | `{summary['embedding_backend']}` | Local, zero paid APIs |",
         f"| Classification Macro F1 (Category) | **{summary['category_macro_f1']:.4f}** | Stratified 80/20 held-out split |",
         f"| Classification Macro F1 (Sub-Category) | **{summary['sub_category_macro_f1']:.4f}** | Stratified 80/20 held-out split (20 classes) |",
+        f"| Per-Language Sub-Category F1 (EN / HI / Hinglish) | **{per_language_f1.get('en', 0):.4f} / {per_language_f1.get('hi', 0):.4f} / {per_language_f1.get('hinglish', 0):.4f}** | Stored synthetic corpus predictions |",
+        f"| Cluster Category Purity (All / Planted) | **{cluster_purity:.1%} / {planted_cluster_purity:.1%}** | Across {len(clusters)} clusters / {len(planted_clusters)} planted |",
         f"| Planted Pattern Detection Recall | **{len(detected_planted_ids)}/{len(planted_expected)}** ({len(detected_planted_ids)/len(planted_expected):.0%}) | Localized spatio-temporal HDBSCAN |",
         f"| Root-Cause Taxonomy Accuracy (Planted) | **{rc_accuracy:.1%}** | Across 5 root-cause classes |",
         f"| Simulated Officer Acceptance Rate | **{acceptance_rate:.1%}** | Accepted + Edited out of {len(interventions)} clusters |",
@@ -185,9 +243,16 @@ def evaluate_and_write_report(
     out_file.write_text("\n".join(md_lines), encoding="utf-8")
     engine.dispose()
 
-    return {
+    report_payload: Dict[str, object] = {
+        "synthetic_only": True,
+        "shadow_mode": bool(summary.get("shadow_mode", True)),
+        "grievance_count": summary["grievance_count"],
+        "embedding_backend": summary["embedding_backend"],
         "category_macro_f1": summary["category_macro_f1"],
         "sub_category_macro_f1": summary["sub_category_macro_f1"],
+        "per_language_f1": per_language_f1,
+        "cluster_purity": cluster_purity,
+        "planted_cluster_purity": planted_cluster_purity,
         "planted_recall": len(detected_planted_ids) / len(planted_expected),
         "root_cause_accuracy": rc_accuracy,
         "simulated_acceptance_rate": acceptance_rate,
@@ -197,6 +262,12 @@ def evaluate_and_write_report(
         "mean_time_to_detect_days": mean_ttd,
         "metrics_file": str(out_file),
     }
+
+    verify_json_path = ROOT_DIR / "public" / "data" / "verify-report.json"
+    verify_json_path.parent.mkdir(parents=True, exist_ok=True)
+    verify_json_path.write_text(json.dumps(report_payload, indent=2), encoding="utf-8")
+
+    return report_payload
 
 
 def main() -> None:

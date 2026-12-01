@@ -232,8 +232,24 @@ export interface AuditLogEntry {
   shadow_mode: boolean;
 }
 
+export interface EvaluationSummary {
+  category_macro_f1: number;
+  sub_category_macro_f1: number;
+  planted_recall: number;
+  root_cause_accuracy: number;
+  simulated_acceptance_rate: number;
+  simulated_closure_rate: number;
+  before_repeat_rate: number;
+  after_repeat_rate: number;
+  mean_time_to_detect_days: number | null;
+  per_language_f1?: Record<string, number>;
+  cluster_purity?: number;
+  planted_cluster_purity?: number;
+}
+
 export interface SnapshotData {
   overview: OverviewMetrics;
+  evaluation?: EvaluationSummary;
   geospatial: GeoPoint[];
   geospatial_timeseries: GeoPoint[];
   hotspots: HotspotRow[];

@@ -100,16 +100,18 @@ export default function MpMap({
       center: BHOPAL_CENTER,
       zoom: 6.5,
       zoomSnap: 0.25,
-      minZoom: 6,
+      minZoom: 6.5,
       maxZoom: 12,
       maxBounds: MP_BOUNDS,
       maxBoundsViscosity: 1.0,
       worldCopyJump: false,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
       attribution: "&copy; OpenStreetMap &copy; CARTO",
       maxZoom: 18,
+      bounds: MP_BOUNDS,
+      noWrap: true,
     }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
@@ -284,6 +286,18 @@ export default function MpMap({
             ))}
           </select>
         </div>
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setDrillDistrict("");
+              mapInstanceRef.current?.setView(BHOPAL_CENTER, 6.5);
+            }}
+          >
+            {lang === "hi" ? "भोपाल मुख्यालय केंद्र" : "Reset to Bhopal HQ"}
+          </button>
+        </div>
       </div>
 
       <div
@@ -293,9 +307,28 @@ export default function MpMap({
         style={{ height: "480px", width: "100%", borderRadius: "10px", border: "1px solid #2c3b59" }}
       />
 
-      <p className="muted-text" style={{ marginTop: "0.5rem" }}>
-        Locked to Madhya Pradesh (center: Bhopal 23.26°N, 77.41°E, zoom 6.5). Click any district or block marker to drill down.
-      </p>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "0.5rem",
+          marginTop: "0.55rem",
+        }}
+      >
+        <span className="muted-text">
+          {lang === "hi"
+            ? "मध्य प्रदेश पर लॉक (केंद्र: भोपाल 23.26°N, 77.41°E, ज़ूम 6.5)।"
+            : "Locked to Madhya Pradesh (center: Bhopal 23.26°N, 77.41°E, zoom 6.5). Click any district or block marker to drill down."}
+        </span>
+        <div className="btn-row" aria-label="Map severity legend">
+          <span className="pill badge-low">Low (&le;25%)</span>
+          <span className="pill badge-medium">Moderate (25–75%)</span>
+          <span className="pill badge-high">High (&gt;75%)</span>
+          <span className="pill pill-synth">★ Bhopal - State HQ</span>
+        </div>
+      </div>
 
       <div style={{ marginTop: "0.75rem" }}>
         <h4 style={{ margin: "0 0 0.5rem" }}>

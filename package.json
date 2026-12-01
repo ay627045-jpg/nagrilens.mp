@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build && python -m unittest discover -s tests -v"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

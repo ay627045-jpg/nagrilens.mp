@@ -67,7 +67,10 @@ export function ClustersView({ clusters, lang }: { clusters: RootCauseCluster[];
           </div>
 
           <p style={{ margin: "0.7rem 0 0.3rem" }}>{formatClusterSummary(active, lang)}</p>
-          <p className="muted-text" style={{ marginTop: 0 }}>Diagnostic trace: {active.root_cause_reasoning}</p>
+          <p className="muted-text" style={{ marginTop: 0 }}>
+            <strong>{lang === "hi" ? "यह कारण क्यों?" : "Why this cause?"}</strong>{" "}
+            {active.root_cause_reasoning}
+          </p>
 
           <div className="btn-row" style={{ marginBottom: "0.85rem" }}>
             {active.top_terms.map((term) => (

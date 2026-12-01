@@ -15,6 +15,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from sqlalchemy import select
 
+from scripts.evaluate import evaluate_and_write_report
 from src.api.routes import (
     _load_analytics_rows,
     get_governance_stats,
@@ -125,8 +126,11 @@ def export_snapshot() -> Path:
 
     engine.dispose()
 
+    eval_metrics = evaluate_and_write_report(seed_demo_feedback=False)
+
     snapshot = {
         "overview": overview,
+        "evaluation": eval_metrics,
         "geospatial": geospatial,
         "geospatial_timeseries": geo_timeseries,
         "hotspots": hotspots,

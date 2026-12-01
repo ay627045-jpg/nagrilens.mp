@@ -11,6 +11,10 @@ from src.intelligence.alerts import (
     compute_time_to_detect_on_planted,
     detect_emerging_alerts,
 )
+from src.intelligence.analytics import (
+    GrievanceAnalyticsRow,
+    compute_intervention_did_impact,
+)
 from src.intelligence.clustering import DetectedCluster
 from src.intelligence.recommender import recommend_interventions
 from src.intelligence.resolution_quality import QualityInputItem, compute_resolution_quality
@@ -119,6 +123,75 @@ class TestMetricsAndSignals(unittest.TestCase):
         self.assertTrue(recs[0].human_review_required)
         self.assertTrue(0.0 <= recs[0].confidence_score <= 1.0)
         self.assertIn("Berasia Block", recs[0].explanation)
+
+    def test_did_impact_vs_control_wards(self) -> None:
+        base = datetime(2026, 8, 1, 9, 0, tzinfo=timezone.utc)
+        rows: list[GrievanceAnalyticsRow] = []
+        # Treated block (Berasia Block): 20 records across 4 weeks
+        for i in range(20):
+            rows.append(
+                GrievanceAnalyticsRow(
+                    id=f"T-{i}",
+                    department="PHED",
+                    category="Drinking Water Supply",
+                    sub_category="Handpump Repair",
+                    district="Bhopal",
+                    block_ward="Berasia Block",
+                    created_at=base + timedelta(days=i),
+                    closed_at=base + timedelta(days=i + 2),
+                    status="Closed",
+                    reopen_flag=False,
+                    repeat_flag=(i < 10),
+                )
+            )
+        # Control block (Phanda Block): steady ~20% repeat rate
+        for i in range(20):
+            rows.append(
+                GrievanceAnalyticsRow(
+                    id=f"C-{i}",
+                    department="PHED",
+                    category="Drinking Water Supply",
+                    sub_category="Handpump Repair",
+                    district="Bhopal",
+                    block_ward="Phanda Block",
+                    created_at=base + timedelta(days=i),
+                    closed_at=base + timedelta(days=i + 3),
+                    status="Closed",
+                    reopen_flag=False,
+                    repeat_flag=(i % 5 == 0),
+                )
+            )
+
+        res = compute_intervention_did_impact(
+            intervention_id="INT-1",
+            cluster_id="CLU-1",
+            department="PHED",
+            treated_district="Bhopal",
+            treated_block="Berasia Block",
+            before_repeat_rate=0.60,
+            after_repeat_rate=0.22,
+            action_status="closed",
+            rows=rows,
+            intervened_blocks={("Bhopal", "Berasia Block")},
+        )
+        self.assertEqual(res["control_blocks"], ["Bhopal / Phanda Block"])
+        self.assertLess(res["did_effect_pp"], 0)  # type: ignore[arg-type]
+        self.assertGreaterEqual(len(res["weekly_series"]), 2)  # type: ignore[arg-type]
+
+        pending = compute_intervention_did_impact(
+            intervention_id="INT-2",
+            cluster_id="CLU-2",
+            department="PHED",
+            treated_district="Bhopal",
+            treated_block="Berasia Block",
+            before_repeat_rate=0.60,
+            after_repeat_rate=None,
+            action_status="pending",
+            rows=rows,
+            intervened_blocks={("Bhopal", "Berasia Block")},
+        )
+        self.assertIsNone(pending["treated_after_rate"])
+        self.assertIsNone(pending["did_effect_pp"])
 
 
 if __name__ == "__main__":

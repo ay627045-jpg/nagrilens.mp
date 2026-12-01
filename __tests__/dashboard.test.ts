@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GET as healthGet } from "@/app/api/health/route";
 import { formatClusterSummary, rcLabel, STRINGS } from "@/lib/i18n";
 import { parseNlQuery } from "@/lib/searchParser";
 import { clearDemoState, loadDemoState, saveOfficerDecision } from "@/lib/storage";
+import type { InterventionRecord, RootCauseCluster, SnapshotData } from "@/lib/types";
 import { estimateWhatIfImpact } from "@/lib/whatIf";
-import type { InterventionRecord, RootCauseCluster } from "@/lib/types";
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -161,5 +163,39 @@ describe("api/health", () => {
     expect(body.shadow_mode).toBe(true);
     expect(body.data_mode).toBe("synthetic_deidentified");
     expect(body.total_grievances).toBe(20000);
+  });
+});
+
+describe("snapshot reproducibility", () => {
+  it("contains script-computed evaluation metrics matching 20k corpus", () => {
+    const snapPath = path.join(process.cwd(), "public", "data", "snapshot.json");
+    const snap = JSON.parse(readFileSync(snapPath, "utf-8")) as SnapshotData;
+    expect(snap.evaluation).toBeDefined();
+    expect(snap.evaluation?.planted_recall).toBe(1);
+    expect(snap.evaluation?.root_cause_accuracy).toBe(1);
+    expect(snap.evaluation?.before_repeat_rate).toBeGreaterThan(snap.evaluation?.after_repeat_rate ?? 1);
+    expect(snap.overview.shadow_mode).toBe(true);
+  });
+
+  it("includes DiD impact series with negative net effect on closed interventions", () => {
+    const snapPath = path.join(process.cwd(), "public", "data", "snapshot.json");
+    const snap = JSON.parse(readFileSync(snapPath, "utf-8")) as SnapshotData;
+    const closedImpacts = Object.values(snap.impacts).filter((x) => x.did_effect_pp !== null);
+    expect(closedImpacts.length).toBeGreaterThanOrEqual(1);
+    expect(closedImpacts[0].control_blocks.length).toBeGreaterThanOrEqual(1);
+    expect(closedImpacts[0].weekly_series.length).toBeGreaterThanOrEqual(4);
+    expect(closedImpacts.some((x) => (x.did_effect_pp ?? 0) < 0)).toBe(true);
+  });
+
+  it("publishes verify-report.json with per-language Macro F1 and cluster purity", () => {
+    const repPath = path.join(process.cwd(), "public", "data", "verify-report.json");
+    const rep = JSON.parse(readFileSync(repPath, "utf-8")) as Record<string, unknown>;
+    expect(rep.synthetic_only).toBe(true);
+    expect(rep.shadow_mode).toBe(true);
+    const langs = rep.per_language_f1 as Record<string, number>;
+    expect(langs.en).toBeGreaterThan(0.95);
+    expect(langs.hi).toBeGreaterThan(0.95);
+    expect(langs.hinglish).toBeGreaterThan(0.95);
+    expect(Number(rep.cluster_purity)).toBeGreaterThan(0.9);
   });
 });

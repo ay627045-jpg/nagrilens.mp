@@ -100,6 +100,62 @@ class TestPIIRedactor(unittest.TestCase):
         self.assertEqual(r1.inputs_hash, r2.inputs_hash)
         self.assertEqual(len(r1.inputs_hash), 64)
 
+    def test_tricky_multilingual_pii_matrix(self) -> None:
+        phone_cases = [
+            "Call +91-98260-11223 now",
+            "Number 91.98260.44556 pe call karo",
+            "STD 0755 2448899 par baat karein",
+            "संपर्क: +91 ९८२६० १२३४५",
+            "Mob 8877665544, Ward 12",
+            "WhatsApp 7000123456 regarding leakage",
+        ]
+        for raw in phone_cases:
+            with self.subTest(phone_case=raw):
+                res = redact_text(raw)
+                self.assertIn(PHONE_TOKEN, res.redacted_text)
+                self.assertFalse(contains_unredacted_numeric_pii(res.redacted_text))
+
+        aadhaar_cases = [
+            "Aadhaar: 2345 6789 0123",
+            "UID 3456-7890-1234 linked",
+            "आधार संख्या ४५६७ ८९०१ २३४५",
+            "Aadhaar 567890123456 not verified",
+        ]
+        for raw in aadhaar_cases:
+            with self.subTest(aadhaar_case=raw):
+                res = redact_text(raw)
+                self.assertIn(AADHAAR_TOKEN, res.redacted_text)
+                self.assertFalse(contains_unredacted_numeric_pii(res.redacted_text))
+
+        name_and_id_cases = [
+            ("My name is Priya Chauhan from Ward 4", NAME_TOKEN, "Priya Chauhan", "Ward 4"),
+            ("Complaint by Shri Mohan Verma, Phanda Block", NAME_TOKEN, "Mohan Verma", "Phanda Block"),
+            ("Smt Sunita Rajput ko paani nahi mila", NAME_TOKEN, "Sunita Rajput", "paani"),
+            ("शिकायतकर्ता श्री दीपक जोशी वार्ड 9", NAME_TOKEN, "दीपक जोशी", "वार्ड 9"),
+            ("मेरा नाम पूजा पटेल है", NAME_TOKEN, "पूजा पटेल", NAME_TOKEN),
+            ("Email me at citizen.bhopal@nic.in for update", EMAIL_TOKEN, "citizen.bhopal@nic.in", "update"),
+            ("Samagra ID 987654321 pending in Sehore", ID_TOKEN, "987654321", "Sehore"),
+            ("H.No. 18, Arera Colony, PIN 462016 Bhopal", ADDRESS_TOKEN, "Arera Colony", "Bhopal"),
+            ("Plot 22B, shastri nagar, Gwalior", ADDRESS_TOKEN, "shastri nagar", "Gwalior"),
+            ("Gali No. 3, malviya nagar, Indore", ADDRESS_TOKEN, "malviya nagar", "Indore"),
+        ]
+        for raw, expected_token, forbidden, preserved in name_and_id_cases:
+            with self.subTest(entity_case=raw):
+                res = redact_text(raw)
+                self.assertIn(expected_token, res.redacted_text)
+                self.assertNotIn(forbidden, res.redacted_text)
+                self.assertIn(preserved, res.redacted_text)
+
+        safe_ticket_cases = [
+            "Ticket CM181-2026-004512 in Ward 14 Bhopal",
+            "Ticket CM181-2025-998877 in Indore Block",
+        ]
+        for raw in safe_ticket_cases:
+            with self.subTest(safe_ticket=raw):
+                res = redact_text(raw)
+                self.assertIn("CM181-", res.redacted_text)
+                self.assertFalse(contains_unredacted_numeric_pii(res.redacted_text))
+
 
 class TestSyntheticDataAndSchema(unittest.TestCase):
     """Verify synthetic generator scale, planted patterns, zero PII leak, and DB storage."""

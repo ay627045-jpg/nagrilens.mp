@@ -3,17 +3,25 @@
 import { useState } from "react";
 import { ImpactLineChart } from "@/components/SvgCharts";
 import { WhatIfPanel } from "@/components/WhatIfPanel";
-import type { ImpactAnalysis, InterventionRecord, Lang, RootCauseCluster } from "@/lib/types";
+import type {
+  EvaluationSummary,
+  ImpactAnalysis,
+  InterventionRecord,
+  Lang,
+  RootCauseCluster,
+} from "@/lib/types";
 
 export function ImpactView({
   interventions,
   impacts,
   clusters,
+  evaluation,
   lang,
 }: {
   interventions: InterventionRecord[];
   impacts: Record<string, ImpactAnalysis>;
   clusters: RootCauseCluster[];
+  evaluation?: EvaluationSummary;
   lang: Lang;
 }) {
   const sorted = [...interventions].sort(
@@ -23,8 +31,51 @@ export function ImpactView({
   const activeIv = sorted.find((x) => x.id === selectedId) ?? sorted[0];
   const imp = activeIv ? impacts[activeIv.id] : undefined;
 
+  const selectedDropPct =
+    imp && imp.treated_after_rate != null && imp.treated_before_rate > 0
+      ? Math.round(((imp.treated_before_rate - imp.treated_after_rate) / imp.treated_before_rate) * 100)
+      : null;
+
+  const overallDropPct =
+    evaluation && evaluation.before_repeat_rate > 0
+      ? ((evaluation.before_repeat_rate - evaluation.after_repeat_rate) / evaluation.before_repeat_rate) *
+        100
+      : null;
+
   return (
     <section aria-label="Before and after impact evaluation">
+      {(selectedDropPct !== null || overallDropPct !== null) && (
+        <div
+          className="card"
+          style={{
+            borderLeft: "4px solid #34d399",
+            background: "linear-gradient(135deg, #0b1623 0%, #132536 100%)",
+          }}
+        >
+          <div className="muted-text">
+            {lang === "hi"
+              ? "सिंथेटिक मूल्यांकन मुख्य परिणाम"
+              : "Headline Impact (Simulated Synthetic Evaluation)"}
+          </div>
+          <div style={{ fontSize: "1.65rem", fontWeight: 800, color: "#6ee7b7", margin: "0.2rem 0" }}>
+            {selectedDropPct !== null && imp
+              ? lang === "hi"
+                ? `दोहराई जाने वाली शिकायतें ${selectedDropPct}% कम (${imp.treated_block})`
+                : `Repeat complaints ${selectedDropPct}% lower in ${imp.treated_block}`
+              : lang === "hi"
+                ? `दोहराई जाने वाली शिकायतें ${overallDropPct?.toFixed(1)}% कम`
+                : `Repeat complaints ${overallDropPct?.toFixed(1)}% lower`}
+          </div>
+          {evaluation && overallDropPct !== null && (
+            <div className="muted-text">
+              Overall simulated cohort: {(evaluation.before_repeat_rate * 100).toFixed(1)}% &rarr;{" "}
+              {(evaluation.after_repeat_rate * 100).toFixed(1)}% (-{overallDropPct.toFixed(1)}% relative
+              reduction across closed interventions)
+            </div>
+          )}
+        </div>
+      )}
+
       {activeIv && imp && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Before / After &amp; Control Wards (Difference-in-Differences)</h2>

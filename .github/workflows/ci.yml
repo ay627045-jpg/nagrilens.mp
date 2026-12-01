@@ -2,7 +2,7 @@ name: CI Quality Gate
 
 on:
   push:
-    branches: [main, feature/final-polish]
+    branches: [main, feature/sprint, feature/final-polish]
   pull_request:
     branches: [main]
 
