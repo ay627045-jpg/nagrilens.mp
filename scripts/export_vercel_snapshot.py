@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import sys
 from collections import defaultdict
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -124,6 +126,153 @@ def export_snapshot() -> Path:
             for w in (7, 14, 30)
         }
 
+        # Deterministic synthetic population (lakhs) per MP district for complaints-per-lakh rate
+        synthetic_pop_lakh: Dict[str, float] = {
+            "Indore": 32.8,
+            "Bhopal": 23.7,
+            "Jabalpur": 24.6,
+            "Gwalior": 20.3,
+            "Ujjain": 19.9,
+            "Sagar": 23.8,
+            "Rewa": 23.7,
+            "Satna": 22.3,
+            "Chhindwara": 20.9,
+            "Morena": 19.7,
+            "Betul": 15.8,
+            "Dewas": 15.6,
+            "Ratlam": 14.5,
+            "Vidisha": 14.6,
+            "Sehore": 13.1,
+            "Khandwa": 13.1,
+            "Damoh": 12.6,
+            "Shahdol": 10.7,
+        }
+
+        # Enrich geospatial points with priority_score (0-100), severity_tier, avg_close_days, top_issues, trend
+        max_dt = max((r.created_at for r in g_rows), default=None)
+        block_groups: Dict[tuple[str, str], List[Any]] = defaultdict(list)
+        dist_groups: Dict[str, List[Any]] = defaultdict(list)
+        month_groups: Dict[str, List[Any]] = defaultdict(list)
+        cat_groups: Dict[str, List[Any]] = defaultdict(list)
+
+        for r in g_rows:
+            block_groups[(r.district, r.block_ward)].append(r)
+            dist_groups[r.district].append(r)
+            month_groups[r.created_at.strftime("%Y-%m")].append(r)
+            cat_groups[r.category].append(r)
+
+        c30 = (max_dt - timedelta(days=30)) if max_dt else None
+        c60 = (max_dt - timedelta(days=60)) if max_dt else None
+        raw_scores: List[float] = []
+        for g in geospatial:
+            items = block_groups.get((g["district"], g["block_ward"]), [])
+            cls_days = [
+                max(0.0, (x.closed_at - x.created_at).total_seconds() / 86400.0)
+                for x in items
+                if x.closed_at is not None
+            ]
+            avg_cls = round(sum(cls_days) / len(cls_days), 1) if cls_days else 0.0
+            top3 = [sub for sub, _ in Counter(x.sub_category for x in items).most_common(3)]
+            recency_days = (
+                max(0, (max_dt - max(x.created_at for x in items)).days)
+                if items and max_dt
+                else 30
+            )
+            if c30 and c60 and items:
+                cur_n = sum(1 for x in items if x.created_at >= c30)
+                prev_n = sum(1 for x in items if c60 <= x.created_at < c30)
+                trend = "up" if cur_n > prev_n * 1.1 else ("down" if cur_n < prev_n * 0.9 else "flat")
+            else:
+                trend = "flat"
+            recency_factor = 1.0 / (1.0 + recency_days / 7.0)
+            raw_p = (
+                float(g["repeat_rate"])
+                * float(g["grievance_count"])
+                * max(0.05, float(g["reopen_rate"]))
+                * recency_factor
+            )
+            g["avg_close_days"] = avg_cls
+            g["top_issues"] = top3
+            g["trend"] = trend
+            g["recency_days"] = recency_days
+            g["_raw_priority"] = raw_p
+            raw_scores.append(raw_p)
+
+        max_raw_p = max(raw_scores) if raw_scores else 1.0
+        for g in geospatial:
+            raw_v = float(g.pop("_raw_priority", 0.0))
+            g["priority_score"] = round((raw_v / max(1e-9, max_raw_p)) * 100.0, 1)
+
+        ranked_geo = sorted(geospatial, key=lambda x: float(x["priority_score"]), reverse=True)
+        n_geo = len(ranked_geo)
+        crit_cutoff = max(1, math.ceil(n_geo * 0.05))
+        high_cutoff = max(crit_cutoff + 1, math.ceil(n_geo * 0.25))
+        med_cutoff = max(high_cutoff + 1, math.ceil(n_geo * 0.60))
+        for idx, g in enumerate(ranked_geo):
+            if idx < crit_cutoff:
+                g["severity_tier"] = "Critical"
+            elif idx < high_cutoff:
+                g["severity_tier"] = "High"
+            elif idx < med_cutoff:
+                g["severity_tier"] = "Medium"
+            else:
+                g["severity_tier"] = "Low"
+
+        dist_alerts: Counter[str] = Counter(str(a["district"]) for a in alerts)
+        district_stats: List[Dict[str, Any]] = []
+        for dist, d_items in sorted(dist_groups.items()):
+            n_d = len(d_items)
+            d_rep = round(sum(1 for x in d_items if x.repeat_flag) / n_d, 4)
+            d_reo = round(sum(1 for x in d_items if x.reopen_flag) / n_d, 4)
+            d_cls = [
+                max(0.0, (x.closed_at - x.created_at).total_seconds() / 86400.0)
+                for x in d_items
+                if x.closed_at is not None
+            ]
+            d_avg_cls = round(sum(d_cls) / len(d_cls), 2) if d_cls else 0.0
+            pop = synthetic_pop_lakh.get(dist, 15.0)
+            district_stats.append(
+                {
+                    "district": dist,
+                    "grievance_count": n_d,
+                    "repeat_rate": d_rep,
+                    "reopen_rate": d_reo,
+                    "avg_close_days": d_avg_cls,
+                    "synthetic_population_lakh": pop,
+                    "complaints_per_lakh": round(n_d / pop, 1),
+                    "alert_count": dist_alerts.get(dist, 0),
+                }
+            )
+        district_stats.sort(key=lambda x: float(x["repeat_rate"]), reverse=True)
+
+        monthly_trend = [
+            {
+                "month": m,
+                "count": len(m_items),
+                "repeat_count": sum(1 for x in m_items if x.repeat_flag),
+                "repeat_rate": round(sum(1 for x in m_items if x.repeat_flag) / max(1, len(m_items)), 4),
+            }
+            for m, m_items in sorted(month_groups.items())
+        ]
+        total_g_n = max(1, len(g_rows))
+        category_breakdown = sorted(
+            [
+                {
+                    "category": cat,
+                    "count": len(c_items),
+                    "share_pct": round((len(c_items) / total_g_n) * 100.0, 1),
+                    "repeat_rate": round(sum(1 for x in c_items if x.repeat_flag) / max(1, len(c_items)), 4),
+                }
+                for cat, c_items in cat_groups.items()
+            ],
+            key=lambda x: int(x["count"]),
+            reverse=True,
+        )
+        statistics_summary = {
+            "monthly_trend": monthly_trend,
+            "category_breakdown": category_breakdown,
+        }
+
     engine.dispose()
 
     eval_metrics = evaluate_and_write_report(seed_demo_feedback=False)
@@ -133,6 +282,8 @@ def export_snapshot() -> Path:
         "evaluation": eval_metrics,
         "geospatial": geospatial,
         "geospatial_timeseries": geo_timeseries,
+        "district_stats": district_stats,
+        "statistics_summary": statistics_summary,
         "hotspots": hotspots,
         "clusters": clusters,
         "alerts": alerts,

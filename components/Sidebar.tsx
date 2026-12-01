@@ -1,5 +1,6 @@
 "use client";
 
+import type { SessionPayload } from "@/lib/auth";
 import { STRINGS } from "@/lib/i18n";
 import type { ParsedSearchQuery } from "@/lib/searchParser";
 import type { Lang, OfficerRole } from "@/lib/types";
@@ -16,6 +17,7 @@ interface SidebarProps {
   searchText: string;
   onSearchTextChange: (q: string) => void;
   parsedSearch: ParsedSearchQuery;
+  lockedSession?: SessionPayload | null;
 }
 
 export function Sidebar({
@@ -30,8 +32,12 @@ export function Sidebar({
   searchText,
   onSearchTextChange,
   parsedSearch,
+  lockedSession,
 }: SidebarProps) {
   const s = STRINGS[lang];
+  const isScopeLocked = Boolean(
+    lockedSession && !lockedSession.isGuest && lockedSession.role !== "State Admin",
+  );
 
   return (
     <aside className="sidebar" aria-label="Dashboard filters and officer controls">
@@ -68,12 +74,13 @@ export function Sidebar({
 
       <div>
         <label htmlFor="role-select" className="field-label">
-          {s.roleLabel}
+          {s.roleLabel} {isScopeLocked ? "(Locked by Session)" : ""}
         </label>
         <select
           id="role-select"
           className="input-control"
           value={role}
+          disabled={isScopeLocked}
           onChange={(e) => onRoleChange(e.target.value as OfficerRole)}
         >
           <option value="State Admin">State Admin (All MP)</option>
@@ -91,6 +98,7 @@ export function Sidebar({
             id="role-scope-select"
             className="input-control"
             value={roleScope}
+            disabled={isScopeLocked}
             onChange={(e) => onRoleScopeChange(e.target.value)}
           >
             {(role === "District Officer" ? districts : departments).map((item) => (

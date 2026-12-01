@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { SessionPayload } from "@/lib/auth";
 import { GuardrailBanner } from "@/components/GuardrailBanner";
 import { KpiGrid } from "@/components/KpiGrid";
 import { Sidebar } from "@/components/Sidebar";
@@ -52,13 +54,24 @@ const TAB_ORDER: TabId[] = [
 
 interface DashboardClientProps {
   initialSnapshot: SnapshotData;
+  initialSession?: SessionPayload | null;
 }
 
-export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
+export function DashboardClient({ initialSnapshot, initialSession = null }: DashboardClientProps) {
+  const router = useRouter();
+  const initialOfficerRole: OfficerRole =
+    initialSession && initialSession.role !== "Citizen" ? initialSession.role : "State Admin";
+  const initialScope =
+    initialOfficerRole === "District Officer"
+      ? (initialSession?.scopeDistrict ?? "")
+      : initialOfficerRole === "Department Officer"
+        ? (initialSession?.scopeDepartment ?? "")
+        : "";
+
   const [lang, setLang] = useState<Lang>("en");
   const [tab, setTab] = useState<TabId>("overview");
-  const [role, setRole] = useState<OfficerRole>("State Admin");
-  const [roleScope, setRoleScope] = useState<string>("");
+  const [role, setRole] = useState<OfficerRole>(initialOfficerRole);
+  const [roleScope, setRoleScope] = useState<string>(initialScope);
   const [searchText, setSearchText] = useState<string>("");
 
   const [ivOverrides, setIvOverrides] = useState<Record<string, Partial<InterventionRecord>>>({});
@@ -188,6 +201,7 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
         searchText={searchText}
         onSearchTextChange={setSearchText}
         parsedSearch={parsedSearch}
+        lockedSession={initialSession}
       />
 
       <main id="main-content" className="main-area">
@@ -198,9 +212,31 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
               {s.appSubtitle}
             </p>
           </div>
-          <Link href="/scorecard" className="btn" style={{ textDecoration: "none" }}>
-            📊 {lang === "hi" ? "स्कोरकार्ड और प्रमाण" : "Evaluation Scorecard"}
-          </Link>
+          <nav className="btn-row" aria-label="Primary site navigation">
+            <Link href="/statistics" className="btn" style={{ textDecoration: "none" }}>
+              📈 {lang === "hi" ? "सांख्यिकी" : "Statistics"}
+            </Link>
+            <Link href="/scorecard" className="btn" style={{ textDecoration: "none" }}>
+              📊 {lang === "hi" ? "स्कोरकार्ड" : "Scorecard"}
+            </Link>
+            {initialSession ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  await fetch("/api/auth/logout", { method: "POST" });
+                  router.push("/login");
+                  router.refresh();
+                }}
+              >
+                {lang === "hi" ? "लॉगआउट" : `Sign Out (${initialSession.name.split(" ")[0]})`}
+              </button>
+            ) : (
+              <Link href="/login" className="btn btn-primary" style={{ textDecoration: "none" }}>
+                🔐 {lang === "hi" ? "भूमिका लॉगिन" : "Role Login"}
+              </Link>
+            )}
+          </nav>
         </header>
 
         <GuardrailBanner lang={lang} role={role} roleScope={roleScope} />

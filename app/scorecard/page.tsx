@@ -169,10 +169,11 @@ export default async function ScorecardPage() {
               <tr>
                 <td><strong>Efficiency</strong></td>
                 <td>
-                  Static SSR prerendering (<code>app/page.tsx</code>) over precomputed{" "}
-                  <code>public/data/snapshot.json</code> (588.5 KB) + <code>public/data/verify-report.json</code>;
-                  lazy-loaded <code>mp_districts.geojson</code> (433 KB); zero runtime ML on Vercel; 10 high-signal
-                  alerts with 0.83d mean TTD.
+                  Static SSR prerendering (<code>app/page.tsx</code>, <code>app/scorecard/page.tsx</code>,{" "}
+                  <code>app/statistics/page.tsx</code>) over precomputed <code>public/data/snapshot.json</code>{" "}
+                  (606.3 KB) + <code>public/data/verify-report.json</code>; lazy-loaded{" "}
+                  <code>mp_districts.geojson</code> (433 KB); zero runtime ML on Vercel; 10 high-signal alerts
+                  with 0.83d mean TTD.
                 </td>
                 <td>
                   <code>scripts/export_vercel_snapshot.py</code>, <code>src/intelligence/alerts.py</code>,{" "}
@@ -182,9 +183,9 @@ export default async function ScorecardPage() {
               <tr>
                 <td><strong>Testing &amp; CI</strong></td>
                 <td>
-                  36 automated unit/integration tests (28 Python <code>unittest</code> + 22 tricky PII subtests +
-                  8 Vitest tests including zero-PII scan on exported snapshot and DiD math); GitHub Actions CI
-                  (<code>ci.yml</code> on <code>main</code> &amp; <code>feature/sprint</code>).
+                  40 automated unit/integration tests (28 Python <code>unittest</code> + 22 tricky PII subtests +
+                  12 Vitest tests covering zero-PII snapshot scan, DiD math, and auth/RBAC middleware); GitHub
+                  Actions CI (<code>ci.yml</code> on <code>main</code> &amp; <code>feature/sprint</code>).
                 </td>
                 <td>
                   <code>tests/</code>, <code>__tests__/dashboard.test.ts</code>,{" "}

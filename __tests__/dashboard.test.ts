@@ -1,12 +1,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { POST as guestPost } from "@/app/api/auth/guest/route";
+import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as healthGet } from "@/app/api/health/route";
+import { SESSION_COOKIE, signSessionToken, verifySessionToken } from "@/lib/auth";
+import { authenticateDemoCredentials } from "@/lib/authAccounts";
 import { formatClusterSummary, rcLabel, STRINGS } from "@/lib/i18n";
 import { parseNlQuery } from "@/lib/searchParser";
 import { clearDemoState, loadDemoState, saveOfficerDecision } from "@/lib/storage";
 import type { InterventionRecord, RootCauseCluster, SnapshotData } from "@/lib/types";
 import { estimateWhatIfImpact } from "@/lib/whatIf";
+import { middleware } from "@/middleware";
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -197,5 +204,100 @@ describe("snapshot reproducibility", () => {
     expect(langs.hi).toBeGreaterThan(0.95);
     expect(langs.hinglish).toBeGreaterThan(0.95);
     expect(Number(rep.cluster_purity)).toBeGreaterThan(0.9);
+  });
+
+  it("precomputes severity tiers (~5% Critical) and 18 district stats for /statistics", () => {
+    const snapPath = path.join(process.cwd(), "public", "data", "snapshot.json");
+    const snap = JSON.parse(readFileSync(snapPath, "utf-8")) as SnapshotData;
+    const criticals = snap.geospatial.filter((g) => g.severity_tier === "Critical");
+    expect(criticals.length).toBeGreaterThanOrEqual(1);
+    expect(criticals.length).toBeLessThanOrEqual(5);
+    expect(snap.geospatial[0].top_issues?.length).toBeGreaterThanOrEqual(1);
+    expect(snap.district_stats?.length).toBe(18);
+    expect(snap.statistics_summary?.monthly_trend.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("role-based auth and middleware protection", () => {
+  it("verifies salted scrypt credentials and rejects bad passwords", async () => {
+    expect(authenticateDemoCredentials("officer@demo", "officer123")?.scopeDistrict).toBe("Bhopal");
+    expect(authenticateDemoCredentials("phed@demo", "phed123")?.scopeDepartment).toBe("PHED");
+    expect(authenticateDemoCredentials("citizen@demo", "citizen123")?.role).toBe("Citizen");
+    expect(authenticateDemoCredentials("officer@demo", "wrongpass")).toBeNull();
+
+    const badRes = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "officer@demo", password: "nope" }),
+      }),
+    );
+    expect(badRes.status).toBe(401);
+
+    const okRes = await loginPost(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "citizen@demo", password: "citizen123" }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    const cookieVal = okRes.cookies.get(SESSION_COOKIE)?.value;
+    expect(cookieVal).toBeDefined();
+    const verified = await verifySessionToken(cookieVal);
+    expect(verified?.role).toBe("Citizen");
+  });
+
+  it("supports Judge Guest demo login and logout cookie clearing", async () => {
+    const guestRes = await guestPost();
+    expect(guestRes.status).toBe(200);
+    const guestCookie = guestRes.cookies.get(SESSION_COOKIE)?.value;
+    const verified = await verifySessionToken(guestCookie);
+    expect(verified?.role).toBe("State Admin");
+    expect(verified?.isGuest).toBe(true);
+
+    const outRes = await logoutPost();
+    expect(outRes.status).toBe(200);
+    expect(outRes.cookies.get(SESSION_COOKIE)?.value).toBe("");
+  });
+
+  it("redirects unauthenticated and cross-role routes in middleware", async () => {
+    const anonOfficer = await middleware(new NextRequest("http://localhost/officer"));
+    expect(anonOfficer.status).toBe(307);
+    expect(anonOfficer.headers.get("location")).toContain("/login?next=%2Fofficer");
+
+    const anonUser = await middleware(new NextRequest("http://localhost/user"));
+    expect(anonUser.status).toBe(307);
+    expect(anonUser.headers.get("location")).toContain("/login?next=%2Fuser");
+
+    const citizenToken = await signSessionToken({
+      email: "citizen@demo",
+      name: "Citizen",
+      role: "Citizen",
+      scopeDistrict: "Bhopal",
+      scopeDepartment: null,
+      isGuest: false,
+    });
+    const citizenReq = new NextRequest("http://localhost/officer", {
+      headers: { cookie: `${SESSION_COOKIE}=${citizenToken}` },
+    });
+    const citizenRedirect = await middleware(citizenReq);
+    expect(citizenRedirect.status).toBe(307);
+    expect(citizenRedirect.headers.get("location")).toContain("/user");
+
+    const officerToken = await signSessionToken({
+      email: "officer@demo",
+      name: "Bhopal Officer",
+      role: "District Officer",
+      scopeDistrict: "Bhopal",
+      scopeDepartment: null,
+      isGuest: false,
+    });
+    const officerOnUser = new NextRequest("http://localhost/user", {
+      headers: { cookie: `${SESSION_COOKIE}=${officerToken}` },
+    });
+    const officerRedirect = await middleware(officerOnUser);
+    expect(officerRedirect.status).toBe(307);
+    expect(officerRedirect.headers.get("location")).toContain("/officer");
   });
 });

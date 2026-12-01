@@ -1,6 +1,8 @@
 export type Lang = "en" | "hi";
 
 export type OfficerRole = "State Admin" | "District Officer" | "Department Officer";
+export type AuthRole = OfficerRole | "Citizen";
+export type SeverityTier = "Critical" | "High" | "Medium" | "Low";
 
 export type TabId =
   | "overview"
@@ -12,7 +14,12 @@ export type TabId =
   | "quality"
   | "governance";
 
-export type MapMetric = "repeat_rate" | "reopen_rate" | "grievance_count" | "alert_count";
+export type MapMetric =
+  | "priority_score"
+  | "repeat_rate"
+  | "reopen_rate"
+  | "grievance_count"
+  | "alert_count";
 
 export interface OverviewMetrics {
   total_grievances: number;
@@ -47,6 +54,37 @@ export interface GeoPoint {
   top_department: string;
   top_issue: string;
   period?: string;
+  avg_close_days?: number;
+  top_issues?: string[];
+  trend?: "up" | "down" | "flat";
+  recency_days?: number;
+  priority_score?: number;
+  severity_tier?: SeverityTier;
+}
+
+export interface DistrictStatRow {
+  district: string;
+  grievance_count: number;
+  repeat_rate: number;
+  reopen_rate: number;
+  avg_close_days: number;
+  synthetic_population_lakh: number;
+  complaints_per_lakh: number;
+  alert_count: number;
+}
+
+export interface MonthlyTrendRow {
+  month: string;
+  count: number;
+  repeat_count: number;
+  repeat_rate: number;
+}
+
+export interface CategoryBreakdownRow {
+  category: string;
+  count: number;
+  share_pct: number;
+  repeat_rate: number;
 }
 
 export interface HotspotRow {
@@ -252,6 +290,11 @@ export interface SnapshotData {
   evaluation?: EvaluationSummary;
   geospatial: GeoPoint[];
   geospatial_timeseries: GeoPoint[];
+  district_stats?: DistrictStatRow[];
+  statistics_summary?: {
+    monthly_trend: MonthlyTrendRow[];
+    category_breakdown: CategoryBreakdownRow[];
+  };
   hotspots: HotspotRow[];
   clusters: RootCauseCluster[];
   alerts: EmergingAlert[];

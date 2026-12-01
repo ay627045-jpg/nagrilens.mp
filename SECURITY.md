@@ -28,5 +28,10 @@
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
 
-## 4. Reporting Vulnerabilities
+## 4. Demo Role-Based Session & Route Protection (`lib/auth.ts`, `lib/authAccounts.ts`, `middleware.ts`)
+- Demo passwords are verified via per-account salted `scrypt` hashes (`node:crypto.scryptSync` + `timingSafeEqual`) — zero real citizen accounts or PII.
+- Sessions issue a signed HMAC-SHA256 `httpOnly` cookie (`nagrilens_session`, `sameSite=lax`, `secure` in production), keyed from `process.env.AUTH_SECRET` (set in Vercel Environment Variables).
+- `middleware.ts` enforces role-based route boundaries on `/officer`, `/user`, and `/login` while keeping `/`, `/scorecard`, `/statistics`, and `/api/health` public for evaluation.
+
+## 5. Reporting Vulnerabilities
 - All data published in `public/data/snapshot.json` is strictly synthetic and aggregated at district/block/ward level. Never place real CM Helpline 181 citizen tickets or credentials in `public/` or git history.
