@@ -51,15 +51,15 @@ export function GovernanceView({
           <table>
             <thead>
               <tr>
-                <th>Timestamp</th>
-                <th>Event</th>
-                <th>Entity</th>
-                <th>Model</th>
-                <th>Inputs Hash</th>
-                <th>Confidence</th>
-                <th>Human Review</th>
-                <th>Decision</th>
-                <th>Shadow</th>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Event</th>
+                <th scope="col">Entity</th>
+                <th scope="col">Model</th>
+                <th scope="col">Inputs Hash</th>
+                <th scope="col">Confidence</th>
+                <th scope="col">Human Review</th>
+                <th scope="col">Decision</th>
+                <th scope="col">Shadow</th>
               </tr>
             </thead>
             <tbody>

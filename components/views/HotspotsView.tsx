@@ -9,6 +9,7 @@ export function HotspotsView({ rows }: { rows: HotspotRow[] }) {
   const [dept, setDept] = useState("All");
   const [cat, setCat] = useState("All");
   const [tier, setTier] = useState("All");
+  const [maxRecencyDays, setMaxRecencyDays] = useState<number>(180);
 
   const dists = useMemo(() => ["All", ...Array.from(new Set(rows.map((r) => r.district))).sort()], [rows]);
   const depts = useMemo(() => ["All", ...Array.from(new Set(rows.map((r) => r.department))).sort()], [rows]);
@@ -21,9 +22,10 @@ export function HotspotsView({ rows }: { rows: HotspotRow[] }) {
           (dist === "All" || r.district === dist) &&
           (dept === "All" || r.department === dept) &&
           (cat === "All" || r.category === cat) &&
-          (tier === "All" || r.priority_tier === tier),
+          (tier === "All" || r.priority_tier === tier) &&
+          r.recency_days <= maxRecencyDays,
       ),
-    [rows, dist, dept, cat, tier],
+    [rows, dist, dept, cat, tier, maxRecencyDays],
   );
 
   function downloadCsv() {
@@ -77,6 +79,20 @@ export function HotspotsView({ rows }: { rows: HotspotRow[] }) {
             <option value="Low">Low</option>
           </select>
         </div>
+        <div>
+          <label htmlFor="hs-recency" className="field-label">Active Window</label>
+          <select
+            id="hs-recency"
+            className="input-control"
+            value={maxRecencyDays}
+            onChange={(e) => setMaxRecencyDays(Number(e.target.value))}
+          >
+            <option value={180}>All (180 days)</option>
+            <option value={30}>Last 30 days</option>
+            <option value={14}>Last 14 days</option>
+            <option value={7}>Last 7 days</option>
+          </select>
+        </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
           <button type="button" className="btn btn-primary" onClick={downloadCsv}>
             Export CSV ({filtered.length})
@@ -88,16 +104,16 @@ export function HotspotsView({ rows }: { rows: HotspotRow[] }) {
         <table>
           <thead>
             <tr>
-              <th>Tier</th>
-              <th>Score</th>
-              <th>District</th>
-              <th>Block / Ward</th>
-              <th>Department</th>
-              <th>Category</th>
-              <th>Count</th>
-              <th>Repeat</th>
-              <th>Reopen</th>
-              <th>SLA Breach</th>
+              <th scope="col">Tier</th>
+              <th scope="col">Score</th>
+              <th scope="col">District</th>
+              <th scope="col">Block / Ward</th>
+              <th scope="col">Department</th>
+              <th scope="col">Category</th>
+              <th scope="col">Count</th>
+              <th scope="col">Repeat</th>
+              <th scope="col">Reopen</th>
+              <th scope="col">SLA Breach</th>
             </tr>
           </thead>
           <tbody>
