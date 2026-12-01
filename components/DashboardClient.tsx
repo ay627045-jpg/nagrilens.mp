@@ -20,7 +20,6 @@ import type {
   AuditLogEntry,
   InterventionRecord,
   Lang,
-  MpGeoJson,
   OfficerRole,
   ResolutionQualityWindow,
   SnapshotData,
@@ -52,10 +51,9 @@ const TAB_ORDER: TabId[] = [
 
 interface DashboardClientProps {
   initialSnapshot: SnapshotData;
-  initialGeojson: MpGeoJson;
 }
 
-export function DashboardClient({ initialSnapshot, initialGeojson }: DashboardClientProps) {
+export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
   const [lang, setLang] = useState<Lang>("en");
   const [tab, setTab] = useState<TabId>("overview");
   const [role, setRole] = useState<OfficerRole>("State Admin");
@@ -264,7 +262,6 @@ export function DashboardClient({ initialSnapshot, initialGeojson }: DashboardCl
               <MpMap
                 geoOverall={scopedGeo}
                 geoTimeseries={scopedGeoTs}
-                geojson={initialGeojson}
                 lang={lang}
                 forcedDistrict={effectiveDistrict}
               />
@@ -309,6 +306,35 @@ export function DashboardClient({ initialSnapshot, initialGeojson }: DashboardCl
             <GovernanceView stats={initialSnapshot.governance} auditLogs={mergedAuditLogs} />
           )}
         </div>
+
+        <footer
+          role="contentinfo"
+          aria-label="System data and shadow-mode footer"
+          className="card"
+          style={{
+            marginTop: "1.25rem",
+            marginBottom: 0,
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+            fontSize: "0.8rem",
+          }}
+        >
+          <span>
+            <strong>Demo data - synthetic</strong> | Aggregated block/ward analytics only (zero PII)
+          </span>
+          <span className="muted-text">
+            Model {initialSnapshot.overview.model_version} &middot; Shadow Mode Enforced &middot;{" "}
+            <a
+              href="https://github.com/ay627045-jpg/nagrilens.mp"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source &amp; Reproducible Metrics
+            </a>
+          </span>
+        </footer>
       </main>
     </div>
   );

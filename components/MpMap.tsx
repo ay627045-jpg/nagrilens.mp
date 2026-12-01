@@ -7,7 +7,7 @@ import type { GeoPoint, Lang, MapMetric, MpGeoJson } from "@/lib/types";
 interface MpMapProps {
   geoOverall: GeoPoint[];
   geoTimeseries: GeoPoint[];
-  geojson: MpGeoJson;
+  geojson?: MpGeoJson | null;
   lang: Lang;
   forcedDistrict: string | null;
 }
@@ -46,7 +46,7 @@ function formatMetric(metric: MapMetric, val: number): string {
 export default function MpMap({
   geoOverall,
   geoTimeseries,
-  geojson,
+  geojson: initialGeojson,
   lang,
   forcedDistrict,
 }: MpMapProps) {
@@ -54,7 +54,24 @@ export default function MpMap({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
 
+  const [loadedGeojson, setLoadedGeojson] = useState<MpGeoJson | null>(initialGeojson ?? null);
   const [metric, setMetric] = useState<MapMetric>("repeat_rate");
+
+  useEffect(() => {
+    if (loadedGeojson) return;
+    let active = true;
+    fetch("/data/mp_districts.geojson")
+      .then((res) => (res.ok ? (res.json() as Promise<MpGeoJson>) : null))
+      .then((data) => {
+        if (active && data) setLoadedGeojson(data);
+      })
+      .catch(() => {
+        // Map still renders block circle markers & Bhopal HQ even if polygon fetch fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadedGeojson]);
   const periods = useMemo(() => {
     const uniq = Array.from(new Set(geoTimeseries.map((g) => g.period).filter(Boolean) as string[])).sort();
     return ["ALL", ...uniq];
@@ -150,30 +167,32 @@ export default function MpMap({
       ...Array.from(distAgg.keys()).map((k) => distValue(k)),
     );
 
-    const geoLayer = L.geoJSON(geojson as unknown as GeoJSON.GeoJsonObject, {
-      style: (feature) => {
-        const name = String((feature?.properties as { district?: string } | undefined)?.district ?? "");
-        const val = distValue(name);
-        const isSelected = drillDistrict === name;
-        return {
-          fillColor: getColor(metric, val, maxDistVal),
-          fillOpacity: val > 0 ? 0.52 : 0.16,
-          color: isSelected ? "#fbbf24" : "#475569",
-          weight: isSelected ? 2.6 : 1,
-        };
-      },
-      onEachFeature: (feature, layer) => {
-        const name = String((feature.properties as { district?: string }).district ?? "");
-        const rec = distAgg.get(name);
-        const val = distValue(name);
-        layer.bindTooltip(
-          `<strong>${name} District</strong><br/>${METRIC_META[metric].label}: ${formatMetric(metric, val)}<br/>Grievances: ${rec ? rec.count.toLocaleString() : 0}`,
-          { sticky: true },
-        );
-        layer.on("click", () => setDrillDistrict(name));
-      },
-    });
-    geoLayer.addTo(group);
+    if (loadedGeojson) {
+      const geoLayer = L.geoJSON(loadedGeojson as unknown as GeoJSON.GeoJsonObject, {
+        style: (feature) => {
+          const name = String((feature?.properties as { district?: string } | undefined)?.district ?? "");
+          const val = distValue(name);
+          const isSelected = drillDistrict === name;
+          return {
+            fillColor: getColor(metric, val, maxDistVal),
+            fillOpacity: val > 0 ? 0.52 : 0.16,
+            color: isSelected ? "#fbbf24" : "#475569",
+            weight: isSelected ? 2.6 : 1,
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const name = String((feature.properties as { district?: string }).district ?? "");
+          const rec = distAgg.get(name);
+          const val = distValue(name);
+          layer.bindTooltip(
+            `<strong>${name} District</strong><br/>${METRIC_META[metric].label}: ${formatMetric(metric, val)}<br/>Grievances: ${rec ? rec.count.toLocaleString() : 0}`,
+            { sticky: true },
+          );
+          layer.on("click", () => setDrillDistrict(name));
+        },
+      });
+      geoLayer.addTo(group);
+    }
 
     const maxRowCount = Math.max(1, ...activeRows.map((r) => r.grievance_count));
     const maxRowMetric = Math.max(METRIC_META[metric].isRate ? 0.5 : 1, ...activeRows.map((r) => r[metric]));
@@ -198,7 +217,7 @@ export default function MpMap({
         .on("click", () => setDrillDistrict(r.district))
         .addTo(group);
     }
-  }, [activeRows, drillDistrict, geojson, metric]);
+  }, [activeRows, drillDistrict, loadedGeojson, metric]);
 
   const availableDistricts = useMemo(
     () => Array.from(new Set(activeRows.map((r) => r.district))).sort(),
