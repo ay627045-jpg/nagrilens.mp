@@ -5,10 +5,7 @@ __pycache__/
 .venv/
 venv/
 .env
-data/*.db
-data/*.sqlite
-data/*.sqlite3
-data/cache/
+data/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
