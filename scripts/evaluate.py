@@ -91,6 +91,8 @@ def evaluate_and_write_report(
             if seed_demo_feedback and idx < 6 and iv.officer_decision == "pending":
                 iv.officer_decision = decision
                 iv.action_status = "closed" if is_closed else ("in_progress" if decision != "rejected" else "pending")
+                iv.action_owner = f"{iv.department} Block Nodal Officer"
+                iv.due_date = iv.created_at
                 iv.action_taken = (
                     f"[SYNTHETIC DEMO OFFICER REVIEW] Verified {iv.root_cause_type} in {iv.block_ward}."
                 )

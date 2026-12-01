@@ -21,6 +21,10 @@ class OverviewResponse(BaseModel):
     overall_repeat_rate: float
     overall_reopen_rate: float
     overall_sla_breach_rate: float
+    avg_close_days: float = 0.0
+    sla_target_days: float = 7.0
+    actions_closed_rate: float = 0.0
+    deltas: Dict[str, float] = Field(default_factory=dict)
     category_macro_f1: Optional[float] = None
     sub_category_macro_f1: Optional[float] = None
     shadow_mode: bool
@@ -39,6 +43,82 @@ class GeoPointResponse(BaseModel):
     reopen_rate: float
     alert_count: int
     top_department: str
+    top_issue: str = ""
+
+
+class TimeSeriesGeoPointResponse(BaseModel):
+    """Time-sliced aggregated block/ward metrics for animated map trend slider."""
+
+    period: str
+    district: str
+    block_ward: str
+    lat: float
+    lon: float
+    grievance_count: int
+    repeat_rate: float
+    reopen_rate: float
+    alert_count: int
+    top_department: str
+    top_issue: str
+
+
+class HotspotResponse(BaseModel):
+    """Priority-scored hotspot row for block/ward + department + category."""
+
+    district: str
+    block_ward: str
+    department: str
+    category: str
+    grievance_count: int
+    repeat_rate: float
+    reopen_rate: float
+    sla_breach_rate: float
+    alert_count: int
+    recency_days: int
+    priority_score: float
+    priority_tier: str
+    latest_created_at: str
+
+
+class ForecastResponse(BaseModel):
+    """2-4 week expected repeat-complaint risk forecast per block/ward."""
+
+    district: str
+    block_ward: str
+    department: str
+    recent_14d_count: int
+    baseline_14d_count: float
+    forecast_next_28d_repeat_risk: float
+    predicted_repeat_complaints_next_4w: int
+    risk_tier: str
+    trend_direction: str
+
+
+class ImpactAnalysisResponse(BaseModel):
+    """Before/after and Difference-in-Differences impact summary for an intervention."""
+
+    intervention_id: str
+    cluster_id: str
+    department: str
+    treated_block: str
+    control_blocks: List[str]
+    treated_before_rate: float
+    treated_after_rate: Optional[float]
+    control_before_rate: float
+    control_after_rate: float
+    did_effect_pp: Optional[float]
+    weekly_series: List[Dict[str, object]]
+    confidence_note: str
+
+
+class GovernanceStatsResponse(BaseModel):
+    """Aggregated PII redaction and audit log counts."""
+
+    total_grievances: int
+    pii_redacted_totals: Dict[str, int]
+    total_audit_events: int
+    shadow_mode: bool
+    model_version: str
 
 
 class ClusterSummaryResponse(BaseModel):
@@ -95,6 +175,9 @@ class AlertResponse(BaseModel):
     severity: str
     summary: str
     cluster_id: Optional[str]
+    planted_pattern_id: Optional[str] = None
+    pattern_start_date: Optional[datetime] = None
+    time_to_detect_days: Optional[int] = None
 
 
 class InterventionResponse(BaseModel):
@@ -116,6 +199,8 @@ class InterventionResponse(BaseModel):
     edited_action: Optional[str]
     action_taken: Optional[str]
     action_status: str
+    action_owner: Optional[str] = None
+    due_date: Optional[datetime] = None
     before_repeat_rate: float
     after_repeat_rate: Optional[float]
     updated_at: datetime
@@ -128,6 +213,8 @@ class OfficerFeedbackRequest(BaseModel):
     edited_action: Optional[str] = Field(default=None, max_length=1000)
     action_taken: Optional[str] = Field(default=None, max_length=1000)
     action_status: Literal["pending", "in_progress", "closed"] = "in_progress"
+    action_owner: Optional[str] = Field(default=None, max_length=128)
+    due_date: Optional[datetime] = None
     after_repeat_rate: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     officer_notes: Optional[str] = Field(default=None, max_length=1000)
 

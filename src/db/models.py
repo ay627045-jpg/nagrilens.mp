@@ -157,6 +157,8 @@ class Intervention(Base):
     edited_action: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     action_taken: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     action_status: Mapped[str] = mapped_column(String(24), default="pending", index=True)
+    action_owner: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    due_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     before_repeat_rate: Mapped[float] = mapped_column(Float, default=0.0)
     after_repeat_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
