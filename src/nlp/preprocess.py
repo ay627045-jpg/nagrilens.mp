@@ -129,6 +129,36 @@ _PHRASE_NORM_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Bilingual domain keyword bridge so Devanagari and EN/Hinglish share semantic anchors
+_DEVA_ANCHOR_BRIDGE: Dict[str, str] = {
+    "हैंडपंप": "handpump",
+    "सिलेंडर": "cylinder",
+    "पाइपलाइन": "pipeline",
+    "पाइप": "pipe",
+    "पानी": "pani water",
+    "ट्रांसफार्मर": "transformer",
+    "बिजली": "bijli electricity",
+    "वोल्टेज": "voltage",
+    "लाइनमैन": "lineman",
+    "नाली": "nali drain",
+    "नाले": "nali drain",
+    "पुलिया": "culvert",
+    "सीवर": "sewage",
+    "राशन": "ration",
+    "ई-केवाईसी": "ekyc",
+    "पोर्टल": "portal",
+    "सर्वर": "server",
+    "सड़क": "road",
+    "गड्ढे": "pothole",
+    "डॉक्टर": "doctor",
+    "दवा": "medicine",
+    "फोन": "phone",
+    "फर्जी": "fake",
+    "पीएचईडी": "phed",
+    "पीडब्ल्यूडी": "pwd",
+    "तालमेल": "coordination",
+}
+
 
 @dataclass(frozen=True)
 class PreprocessedText:
@@ -183,8 +213,11 @@ def normalize_text(text: str) -> str:
         s = s.replace(tok, tok.upper())
 
     s = _PHRASE_NORM_RE.sub(lambda m: _HINGLISH_CANONICAL_MAP[m.group(0).lower()], s)
-    # Remove punctuation except placeholder brackets and Hindi danda/Devanagari characters
+    # Preserve redaction tags before punctuation cleanup, then append cross-lingual anchors
     s = re.sub(r"[^\w\s\[\]\u0900-\u097F\-]", " ", s)
+    anchors = [eng for hi_kw, eng in _DEVA_ANCHOR_BRIDGE.items() if hi_kw in s]
+    if anchors:
+        s = f"{s} {' '.join(anchors)}"
     s = re.sub(r"\s+", " ", s).strip()
     return s
 

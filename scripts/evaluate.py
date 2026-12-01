@@ -150,7 +150,7 @@ def evaluate_and_write_report(
         f"| Simulated Officer Acceptance Rate | **{acceptance_rate:.1%}** | Accepted + Edited out of {len(interventions)} clusters |",
         f"| Simulated Action Closure Rate | **{closure_rate:.1%}** | Closed out of accepted/edited interventions |",
         f"| Repeat-Complaint Rate (Before → After) | **{avg_before:.1%} → {avg_after:.1%}** (-{rel_drop}%) | Simulated post-closure impact window |",
-        f"| Mean Time-to-Detect (Emerging Issue) | **{mean_ttd} days** | Rolling 14d baseline + z-score >= 3.0 |",
+        f"| Mean Time-to-Detect (Emerging Issue) | **{mean_ttd} days** | Rolling 14d baseline + z-score >= 3.8 |",
         "",
         "## 2. Time-to-Detect on Planted Root-Cause Patterns",
         "",

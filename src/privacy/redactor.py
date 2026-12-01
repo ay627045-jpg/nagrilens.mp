@@ -16,8 +16,17 @@ PHONE_TOKEN = "[PHONE]"
 AADHAAR_TOKEN = "[AADHAAR]"
 NAME_TOKEN = "[NAME]"
 ADDRESS_TOKEN = "[ADDRESS]"
+EMAIL_TOKEN = "[EMAIL]"
+ID_TOKEN = "[ID]"
 
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+
+_SAMAGRA_RE = re.compile(
+    r"(?:samagra(?:\s+id)?|समग्र(?:\s*(?:आईडी|id))?|family\s+id)\s*[:#\-]?\s*[0-9०-९]{8,9}\b",
+    re.IGNORECASE,
+)
 
 # 1. Explicit prefixed Indian mobile numbers (+91 / 91- / 0) - matched before Aadhaar
 _PREFIXED_MOBILE_RE = re.compile(
@@ -76,8 +85,9 @@ _ADDRESS_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"(?:के\s+पास|के\s+सामने|मोहल्ला)\s+[^\s,।]+(?:\s+[^\s,।]+){0,3}"
     ),
     re.compile(
-        r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+"
-        r"(?:Colony|Nagar|Mohalla|Vihar|Enclave|Puram|Ganj|Basti)\b"
+        r"\b(?:(?:(?!(?:in|at|on|of|from|near|the|our|my|water|road|power|issue|problem|ward|block|district)\b)[A-Za-z]{3,18})\s+){1,2}"
+        r"(?:Colony|Nagar|Mohalla|Vihar|Enclave|Puram|Ganj|Basti)\b",
+        re.IGNORECASE,
     ),
     re.compile(
         r"(?:\bPIN(?:\s*Code)?|पिन\s*कोड)\s*[:\-]?\s*[1-9१-९][0-9०-९]{5}\b",
@@ -160,6 +170,16 @@ _HONORIFIC_HI_RE = re.compile(
     r"(?P<name>[\u0900-\u097F]{2,20}(?:\s+[\u0900-\u097F]{2,20}){0,2})"
 )
 
+_FILED_BY_EN_RE = re.compile(
+    r"\b(?P<prefix>(?:filed\s+by|submitted\s+by|reported\s+by|by\s+citizen))\s+"
+    r"(?P<name>[A-Z][a-zA-Z]{1,20}(?:\s+[A-Z][a-zA-Z]{1,20}){0,2})"
+)
+
+_FILED_BY_HI_RE = re.compile(
+    r"(?P<name>[\u0900-\u097F]{2,20}(?:\s+[\u0900-\u097F]{2,20}){0,2})\s+"
+    r"(?P<suffix>द्वारा\s+(?:शिकायत|आवेदन))"
+)
+
 
 @dataclass(frozen=True)
 class RedactionResult:
@@ -211,7 +231,7 @@ def redact_text(text: str) -> RedactionResult:
     if not text:
         return RedactionResult(
             redacted_text="",
-            counts={"phone": 0, "aadhaar": 0, "name": 0, "address": 0},
+            counts={"phone": 0, "aadhaar": 0, "name": 0, "address": 0, "email": 0, "id": 0},
             inputs_hash=compute_inputs_hash(""),
         )
 
@@ -230,6 +250,10 @@ def redact_text(text: str) -> RedactionResult:
             return token
 
         return pattern.sub(_repl, s), n
+
+    # Step 0: Email addresses and MP Samagra IDs
+    sanitized, email_count = _count_sub(_EMAIL_RE, EMAIL_TOKEN, sanitized)
+    sanitized, id_count = _count_sub(_SAMAGRA_RE, ID_TOKEN, sanitized)
 
     # Step 1: Prefixed +91/0 mobiles first so 12-digit 91XXXXXXXXXX isn't misread as Aadhaar
     sanitized, n1 = _count_sub(_PREFIXED_MOBILE_RE, PHONE_TOKEN, sanitized)
@@ -258,6 +282,10 @@ def redact_text(text: str) -> RedactionResult:
         lambda m: _replace_name_match(m, _NAME_STOP_WORDS_EN, name_counter),
         sanitized,
     )
+    sanitized = _FILED_BY_EN_RE.sub(
+        lambda m: _replace_name_match(m, _NAME_STOP_WORDS_EN, name_counter),
+        sanitized,
+    )
     sanitized = _NAME_CONTEXT_HI_RE.sub(
         lambda m: _replace_name_match(m, _NAME_STOP_WORDS_HI, name_counter),
         sanitized,
@@ -266,6 +294,12 @@ def redact_text(text: str) -> RedactionResult:
         lambda m: _replace_name_match(m, _NAME_STOP_WORDS_HI, name_counter),
         sanitized,
     )
+
+    def _replace_hi_by(match: re.Match[str]) -> str:
+        name_counter[0] += 1
+        return f"{NAME_TOKEN} {match.group('suffix')}"
+
+    sanitized = _FILED_BY_HI_RE.sub(_replace_hi_by, sanitized)
 
     # Collapse repeated whitespace created by replacements
     sanitized = re.sub(r"[ \t]{2,}", " ", sanitized).strip()
@@ -277,16 +311,20 @@ def redact_text(text: str) -> RedactionResult:
             "aadhaar": aadhaar_count,
             "name": name_counter[0],
             "address": address_count,
+            "email": email_count,
+            "id": id_count,
         },
         inputs_hash=inputs_hash,
     )
 
 
 def contains_unredacted_numeric_pii(text: str) -> bool:
-    """Return True if text still contains phone-like or Aadhaar-like numeric PII."""
+    """Return True if text still contains phone, Aadhaar, email, or Samagra ID PII."""
     normalized = text.translate(_DEVANAGARI_DIGITS)
     return bool(
-        _PREFIXED_MOBILE_RE.search(normalized)
+        _EMAIL_RE.search(normalized)
+        or _SAMAGRA_RE.search(normalized)
+        or _PREFIXED_MOBILE_RE.search(normalized)
         or _AADHAAR_RE.search(normalized)
         or _MOBILE_RE.search(normalized)
         or _LANDLINE_RE.search(normalized)

@@ -40,8 +40,8 @@ from collections import Counter
 
 
 def export_snapshot() -> Path:
-    """Export all aggregated, PII-free dashboard views to web/data/snapshot.json."""
-    web_data_dir = ROOT_DIR / "web" / "data"
+    """Export all aggregated, PII-free dashboard views to public/data/snapshot.json."""
+    web_data_dir = ROOT_DIR / "public" / "data"
     web_data_dir.mkdir(parents=True, exist_ok=True)
 
     # Copy vendored MP district boundaries GeoJSON

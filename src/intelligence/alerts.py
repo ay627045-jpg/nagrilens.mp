@@ -47,8 +47,8 @@ class DetectedAlert:
 def detect_emerging_alerts(
     items: Sequence[AlertInputItem],
     baseline_days: int = 14,
-    z_threshold: float = 3.0,
-    min_observed_count: int = 4,
+    z_threshold: float = 3.8,
+    min_observed_count: int = 6,
     cooldown_days: int = 14,
 ) -> List[DetectedAlert]:
     """Detect emerging complaint spikes per (department, district, block_ward)."""

@@ -383,7 +383,7 @@ def get_governance_stats(db: Session = Depends(get_db)) -> GovernanceStatsRespon
     """Return aggregated PII redaction counts and audit summary."""
     settings = get_settings()
     counts_rows = db.scalars(select(Grievance.pii_redacted_counts)).all()
-    totals: Dict[str, int] = {"phone": 0, "aadhaar": 0, "name": 0, "address": 0}
+    totals: Dict[str, int] = {"phone": 0, "aadhaar": 0, "name": 0, "address": 0, "email": 0, "id": 0}
     for c in counts_rows:
         if isinstance(c, dict):
             for k in totals:
