@@ -34,14 +34,14 @@ export function AlertsView({
           <table>
             <thead>
               <tr>
-                <th>Severity</th>
-                <th>Department</th>
-                <th>District / Block</th>
-                <th>Onset Date</th>
-                <th>Detected Date</th>
-                <th>Time-to-Detect</th>
-                <th>Baseline &rarr; Observed</th>
-                <th>Z-Score</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Department</th>
+                <th scope="col">District / Block</th>
+                <th scope="col">Onset Date</th>
+                <th scope="col">Detected Date</th>
+                <th scope="col">Time-to-Detect</th>
+                <th scope="col">Baseline &rarr; Observed</th>
+                <th scope="col">Z-Score</th>
               </tr>
             </thead>
             <tbody>
@@ -71,13 +71,13 @@ export function AlertsView({
           <table>
             <thead>
               <tr>
-                <th>Risk</th>
-                <th>District / Block</th>
-                <th>Department</th>
-                <th>Recent 14d</th>
-                <th>Baseline 14d</th>
-                <th>Expected Repeats (4w)</th>
-                <th>Trend</th>
+                <th scope="col">Risk</th>
+                <th scope="col">District / Block</th>
+                <th scope="col">Department</th>
+                <th scope="col">Recent 14d</th>
+                <th scope="col">Baseline 14d</th>
+                <th scope="col">Expected Repeats (4w)</th>
+                <th scope="col">Trend</th>
               </tr>
             </thead>
             <tbody>

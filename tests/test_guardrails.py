@@ -72,7 +72,7 @@ class TestGuardrailsAndAPI(unittest.TestCase):
             eng = build_engine(db_url)
             try:
                 api_routes._SessionFactory = create_session_factory(eng)
-                app = create_app()
+                app = create_app(initialize_default_db=False)
                 with TestClient(app) as client:
                     health = client.get("/health")
                     self.assertEqual(health.status_code, 200)

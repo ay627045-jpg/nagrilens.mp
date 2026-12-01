@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GET as healthGet } from "@/app/api/health/route";
 import { formatClusterSummary, rcLabel, STRINGS } from "@/lib/i18n";
 import { parseNlQuery } from "@/lib/searchParser";
 import { clearDemoState, loadDemoState, saveOfficerDecision } from "@/lib/storage";
@@ -148,5 +149,17 @@ describe("whatIf", () => {
     expect(est.currentRepeats).toBe(80);
     expect(est.preventedLow).toBeLessThanOrEqual(est.preventedHigh);
     expect(est.postRateLow).toBeGreaterThanOrEqual(0.03);
+  });
+});
+
+describe("api/health", () => {
+  it("returns shadow_mode=true and synthetic corpus telemetry", async () => {
+    const res = await healthGet();
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.status).toBe("ok");
+    expect(body.shadow_mode).toBe(true);
+    expect(body.data_mode).toBe("synthetic_deidentified");
+    expect(body.total_grievances).toBe(20000);
   });
 });

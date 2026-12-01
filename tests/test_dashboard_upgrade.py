@@ -72,7 +72,7 @@ class TestExtendedAPIEndpoints(unittest.TestCase):
             eng = build_engine(db_url)
             try:
                 api_routes._SessionFactory = create_session_factory(eng)
-                with TestClient(create_app()) as client:
+                with TestClient(create_app(initialize_default_db=False)) as client:
                     ov = client.get("/api/overview").json()
                     self.assertIn("deltas", ov)
                     self.assertIn("avg_close_days", ov)

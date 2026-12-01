@@ -286,14 +286,14 @@ export default function MpMap({
           <table>
             <thead>
               <tr>
-                <th>District</th>
-                <th>Block / Ward</th>
-                <th>Count</th>
-                <th>Repeat</th>
-                <th>Reopen</th>
-                <th>Alerts</th>
-                <th>Top Dept</th>
-                <th>Top Issue</th>
+                <th scope="col">District</th>
+                <th scope="col">Block / Ward</th>
+                <th scope="col">Count</th>
+                <th scope="col">Repeat</th>
+                <th scope="col">Reopen</th>
+                <th scope="col">Alerts</th>
+                <th scope="col">Top Dept</th>
+                <th scope="col">Top Issue</th>
               </tr>
             </thead>
             <tbody>

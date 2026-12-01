@@ -47,11 +47,11 @@ export function QualityView({
             <table>
               <thead>
                 <tr>
-                  <th>Department</th>
-                  <th>Median Close</th>
-                  <th>SLA</th>
-                  <th>Reopen</th>
-                  <th>Closed&rarr;Repeat ({nDays}d)</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Median Close</th>
+                  <th scope="col">SLA</th>
+                  <th scope="col">Reopen</th>
+                  <th scope="col">Closed&rarr;Repeat ({nDays}d)</th>
                 </tr>
               </thead>
               <tbody>
@@ -75,10 +75,10 @@ export function QualityView({
             <table>
               <thead>
                 <tr>
-                  <th>District :: Block</th>
-                  <th>Closed&rarr;Repeat</th>
-                  <th>Reopen</th>
-                  <th>SLA Breach</th>
+                  <th scope="col">District :: Block</th>
+                  <th scope="col">Closed&rarr;Repeat</th>
+                  <th scope="col">Reopen</th>
+                  <th scope="col">SLA Breach</th>
                 </tr>
               </thead>
               <tbody>
@@ -102,12 +102,12 @@ export function QualityView({
           <table>
             <thead>
               <tr>
-                <th>Thread ID</th>
-                <th>Location</th>
-                <th>Department</th>
-                <th>Count</th>
-                <th>Repeats</th>
-                <th>Representative Redacted Text</th>
+                <th scope="col">Thread ID</th>
+                <th scope="col">Location</th>
+                <th scope="col">Department</th>
+                <th scope="col">Count</th>
+                <th scope="col">Repeats</th>
+                <th scope="col">Representative Redacted Text</th>
               </tr>
             </thead>
             <tbody>
