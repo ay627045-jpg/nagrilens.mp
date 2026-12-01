@@ -56,6 +56,7 @@ def run_full_pipeline(
     total_count: int | None = None,
     use_fast_embeddings: bool = True,
     database_url: str | None = None,
+    write_summary: bool = True,
 ) -> Dict[str, object]:
     """Execute the full synthetic generation + intelligence pipeline in strict shadow mode."""
     settings = get_settings()
@@ -361,12 +362,13 @@ def run_full_pipeline(
         "shadow_mode": settings.shadow_mode,
         "model_version": settings.model_version,
     }
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "pipeline_summary.json").write_text(
-        json.dumps(summary, indent=2), encoding="utf-8"
-    )
+    if write_summary:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        (DATA_DIR / "pipeline_summary.json").write_text(
+            json.dumps(summary, indent=2), encoding="utf-8"
+        )
     engine.dispose()
-    logger.info("Pipeline completed successfully. Summary saved to data/pipeline_summary.json")
+    logger.info("Pipeline completed successfully.")
     return summary
 
 

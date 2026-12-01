@@ -44,7 +44,12 @@ class TestGuardrailsAndAPI(unittest.TestCase):
     def test_api_end_to_end_and_audit_log(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_url = f"sqlite:///{(Path(tmpdir) / 'api_test.db').as_posix()}"
-            run_full_pipeline(total_count=400, use_fast_embeddings=True, database_url=db_url)
+            run_full_pipeline(
+                total_count=400,
+                use_fast_embeddings=True,
+                database_url=db_url,
+                write_summary=False,
+            )
 
             # Point API route session factory to temporary test database
             eng = build_engine(db_url)
