@@ -29,12 +29,13 @@ def render_governance_page() -> None:
         logs = fetch_audit_logs(limit=100)
 
     pii = stats["pii_redacted_totals"]
-    g1, g2, g3, g4, g5 = st.columns(5)
-    g1.metric("Phones Redacted", f"{pii['phone']:,}")
-    g2.metric("Aadhaar-Like Redacted", f"{pii['aadhaar']:,}")
-    g3.metric("Names Redacted", f"{pii['name']:,}")
-    g4.metric("Addresses Redacted", f"{pii['address']:,}")
-    g5.metric("Audit Log Events", f"{stats['total_audit_events']:,}")
+    g1, g2, g3, g4, g5, g6 = st.columns(6)
+    g1.metric("Phones Redacted", f"{pii.get('phone', 0):,}")
+    g2.metric("Aadhaar Redacted", f"{pii.get('aadhaar', 0):,}")
+    g3.metric("Names Redacted", f"{pii.get('name', 0):,}")
+    g4.metric("Addresses Redacted", f"{pii.get('address', 0):,}")
+    g5.metric("Emails / IDs Redacted", f"{pii.get('email', 0) + pii.get('id', 0):,}")
+    g6.metric("Audit Events", f"{stats['total_audit_events']:,}")
 
     pii_df = pd.DataFrame(
         [{"entity": k.title(), "redacted_count": v} for k, v in pii.items()]

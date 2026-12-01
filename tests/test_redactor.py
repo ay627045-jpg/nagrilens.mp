@@ -15,6 +15,8 @@ from src.db.session import build_engine, create_session_factory, init_db
 from src.privacy.redactor import (
     AADHAAR_TOKEN,
     ADDRESS_TOKEN,
+    EMAIL_TOKEN,
+    ID_TOKEN,
     NAME_TOKEN,
     PHONE_TOKEN,
     contains_unredacted_numeric_pii,
@@ -71,6 +73,26 @@ class TestPIIRedactor(unittest.TestCase):
         self.assertNotIn("462016", res.redacted_text)
         self.assertIn("Berasia Block", res.redacted_text)
         self.assertIn("Bhopal", res.redacted_text)
+
+    def test_email_samagra_lowercase_colony_and_filed_by_redacted(self) -> None:
+        raw = (
+            "Complaint filed by Ramesh Kumar in shivaji nagar, "
+            "Samagra ID 123456789, email ramesh.kumar@example.in, Berasia Block"
+        )
+        res = redact_text(raw)
+        self.assertIn(NAME_TOKEN, res.redacted_text)
+        self.assertIn(ADDRESS_TOKEN, res.redacted_text)
+        self.assertIn(ID_TOKEN, res.redacted_text)
+        self.assertIn(EMAIL_TOKEN, res.redacted_text)
+        self.assertNotIn("Ramesh Kumar", res.redacted_text)
+        self.assertNotIn("123456789", res.redacted_text)
+        self.assertNotIn("ramesh.kumar@example.in", res.redacted_text)
+        self.assertIn("Berasia Block", res.redacted_text)
+        self.assertFalse(contains_unredacted_numeric_pii(res.redacted_text))
+
+        hi = redact_text("रमेश यादव द्वारा शिकायत दर्ज की गई।")
+        self.assertIn(NAME_TOKEN, hi.redacted_text)
+        self.assertNotIn("रमेश यादव", hi.redacted_text)
 
     def test_hash_deterministic(self) -> None:
         r1 = redact_text("Same input text +91 9876543210")

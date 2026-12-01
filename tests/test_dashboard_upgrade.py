@@ -70,57 +70,57 @@ class TestExtendedAPIEndpoints(unittest.TestCase):
                 write_summary=False,
             )
             eng = build_engine(db_url)
-            api_routes._SessionFactory = create_session_factory(eng)
-            client = TestClient(create_app())
+            try:
+                api_routes._SessionFactory = create_session_factory(eng)
+                with TestClient(create_app()) as client:
+                    ov = client.get("/api/overview").json()
+                    self.assertIn("deltas", ov)
+                    self.assertIn("avg_close_days", ov)
 
-            ov = client.get("/api/overview").json()
-            self.assertIn("deltas", ov)
-            self.assertIn("avg_close_days", ov)
+                    ts = client.get("/api/geospatial/timeseries?granularity=month")
+                    self.assertEqual(ts.status_code, 200)
+                    self.assertGreater(len(ts.json()), 0)
+                    self.assertIn("top_issue", ts.json()[0])
 
-            ts = client.get("/api/geospatial/timeseries?granularity=month")
-            self.assertEqual(ts.status_code, 200)
-            self.assertGreater(len(ts.json()), 0)
-            self.assertIn("top_issue", ts.json()[0])
+                    hs = client.get("/api/hotspots")
+                    self.assertEqual(hs.status_code, 200)
+                    self.assertGreater(len(hs.json()), 0)
+                    self.assertIn("priority_score", hs.json()[0])
 
-            hs = client.get("/api/hotspots")
-            self.assertEqual(hs.status_code, 200)
-            self.assertGreater(len(hs.json()), 0)
-            self.assertIn("priority_score", hs.json()[0])
+                    fc = client.get("/api/forecast")
+                    self.assertEqual(fc.status_code, 200)
+                    self.assertIn("predicted_repeat_complaints_next_4w", fc.json()[0])
 
-            fc = client.get("/api/forecast")
-            self.assertEqual(fc.status_code, 200)
-            self.assertIn("predicted_repeat_complaints_next_4w", fc.json()[0])
+                    rq = client.get("/api/resolution-quality?repeat_window_days=7")
+                    self.assertEqual(rq.status_code, 200)
+                    self.assertEqual(rq.json()["repeat_window_days"], 7)
 
-            rq = client.get("/api/resolution-quality?repeat_window_days=7")
-            self.assertEqual(rq.status_code, 200)
-            self.assertEqual(rq.json()["repeat_window_days"], 7)
+                    gov = client.get("/api/governance/stats")
+                    self.assertEqual(gov.status_code, 200)
+                    self.assertTrue(gov.json()["shadow_mode"])
+                    self.assertIn("phone", gov.json()["pii_redacted_totals"])
 
-            gov = client.get("/api/governance/stats")
-            self.assertEqual(gov.status_code, 200)
-            self.assertTrue(gov.json()["shadow_mode"])
-            self.assertIn("phone", gov.json()["pii_redacted_totals"])
+                    ivs = client.get("/api/interventions").json()
+                    if ivs:
+                        iv_id = ivs[0]["id"]
+                        fb = client.post(
+                            f"/api/interventions/{iv_id}/feedback",
+                            json={
+                                "officer_decision": "accepted",
+                                "action_status": "closed",
+                                "action_owner": "PHED Block Nodal Officer",
+                                "after_repeat_rate": 0.14,
+                            },
+                        )
+                        self.assertEqual(fb.status_code, 200)
+                        self.assertEqual(fb.json()["action_owner"], "PHED Block Nodal Officer")
 
-            ivs = client.get("/api/interventions").json()
-            if ivs:
-                iv_id = ivs[0]["id"]
-                fb = client.post(
-                    f"/api/interventions/{iv_id}/feedback",
-                    json={
-                        "officer_decision": "accepted",
-                        "action_status": "closed",
-                        "action_owner": "PHED Block Nodal Officer",
-                        "after_repeat_rate": 0.14,
-                    },
-                )
-                self.assertEqual(fb.status_code, 200)
-                self.assertEqual(fb.json()["action_owner"], "PHED Block Nodal Officer")
-
-                imp = client.get(f"/api/impact/{iv_id}")
-                self.assertEqual(imp.status_code, 200)
-                self.assertIn("did_effect_pp", imp.json())
-
-            api_routes._SessionFactory = None
-            eng.dispose()
+                        imp = client.get(f"/api/impact/{iv_id}")
+                        self.assertEqual(imp.status_code, 200)
+                        self.assertIn("did_effect_pp", imp.json())
+            finally:
+                api_routes._SessionFactory = None
+                eng.dispose()
 
 
 if __name__ == "__main__":

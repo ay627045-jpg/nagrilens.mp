@@ -11,3 +11,9 @@ venv/
 .mypy_cache/
 .ruff_cache/
 *.log
+node_modules/
+.next/
+out/
+coverage/
+next-env.d.ts
+*.tsbuildinfo

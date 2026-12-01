@@ -22,7 +22,19 @@ flowchart LR
     REC -->|"Shadow Mode (Recommend & Log Only)"| API["FastAPI Backend (:8000)"]
     DB --> API
     API --> UI["Streamlit Dashboard (:8501)"]
+    DB -->|"export_vercel_snapshot.py"| SNAP["Precomputed /public/data/*.json"]
+    SNAP --> NEXT["Next.js App Router + Leaflet (Vercel Live)"]
 ```
+
+---
+
+## Live Deployment & Dual-Stack Architecture
+
+- **Live Vercel Dashboard (Next.js App Router + TypeScript + Leaflet):** https://nagrilens-mp.vercel.app
+  - Precomputed `/public/data/snapshot.json` (`~588 KB`) and `/public/data/mp_districts.geojson` (`52` MP districts) — zero heavy ML at runtime.
+  - **Bhopal-Centered, MP-Locked Leaflet Map:** Locked to Madhya Pradesh (`center: [23.2599, 77.4126]`, `zoom: 6.5`, strict `maxBounds`), permanent `"Bhopal - State HQ"` badge, district choropleth, block drill-down, metric toggle, and monthly time slider.
+  - **Demo Persistence & Security:** Browser `localStorage` persistence (`Demo Mode` labeled) for officer `Accept / Reject / Edit` + audit trail, strict CSP/frame/referrer HTTP security headers in `next.config.ts`, and WCAG 2.1 AA semantic landmarks, `role="tablist"`, keyboard focus rings, and bilingual `EN / हिन्दी` support.
+- **Full Python ML & Operational Stack (`src/`, `dashboard/`):** FastAPI + SQLAlchemy + HDBSCAN + Streamlit decision-support UI (`python scripts/run_demo.py`).
 
 ---
 
@@ -70,6 +82,7 @@ docker compose up --build
 ```bash
 python -m unittest discover -s tests -v
 python scripts/evaluate.py --seed-demo-feedback
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 ---
