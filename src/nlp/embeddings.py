@@ -114,20 +114,26 @@ class MultilingualEmbedder:
             ]
         )
         sparse_mat = self._fallback_union.fit_transform(cleaned)
-        n_components = min(self.fallback_dim, max(2, sparse_mat.shape[1] - 1), max(2, sparse_mat.shape[0] - 1))
+        max_rank = min(sparse_mat.shape[0] - 1, sparse_mat.shape[1] - 1)
+        if max_rank < 2:
+            self.backend_name = "tfidf-dense"
+            return normalize(sparse_mat.toarray(), norm="l2").astype(np.float32)
+        n_components = min(self.fallback_dim, max_rank)
         self._svd = TruncatedSVD(n_components=n_components, random_state=42)
         dense = self._svd.fit_transform(sparse_mat)
         self.backend_name = f"tfidf-svd-{n_components}d"
         return normalize(dense, norm="l2").astype(np.float32)
 
     def _transform_fallback(self, texts: Sequence[str]) -> np.ndarray:
-        if self._fallback_union is None or self._svd is None:
+        if self._fallback_union is None:
             return self._fit_transform_fallback(texts)
         cleaned = [
             t.replace("[PHONE]", " ").replace("[AADHAAR]", " ").replace("[NAME]", " ").replace("[ADDRESS]", " ")
             for t in texts
         ]
         sparse_mat = self._fallback_union.transform(cleaned)
+        if self._svd is None:
+            return normalize(sparse_mat.toarray(), norm="l2").astype(np.float32)
         dense = self._svd.transform(sparse_mat)
         return normalize(dense, norm="l2").astype(np.float32)
 
